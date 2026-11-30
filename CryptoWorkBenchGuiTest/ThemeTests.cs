@@ -99,7 +99,7 @@ public sealed class ThemeTests
                 Assert.That(host.Layout.Capture(new(0, 0, 1400, 850)), Is.EqualTo(layout));
                 Assert.That(host.Window.TryFindResource("CwbSurfacePanelBrush", host.Window.ActualThemeVariant, out var brush), Is.True);
                 Assert.That(brush!.ToString(), Is.EqualTo(preference == ThemePreference.Dark ? "#ff24272e" : "#fff7f8fa").IgnoreCase);
-                Assert.That(((Avalonia.Media.ISolidColorBrush)host.Session.Editor.Background!).Color, Is.EqualTo(Avalonia.Media.Color.Parse(preference == ThemePreference.Dark ? "#1e2026" : "#ffffff")));
+                Assert.That(((Avalonia.Media.ISolidColorBrush)host.Session.Editor.Background!).Color, Is.EqualTo(Avalonia.Media.Color.Parse(preference == ThemePreference.Dark ? "#1e1e1e" : "#ffffff")));
             }
             var second = host.Float(DockShellState.InfoId);
             Assert.That(second.ActualThemeVariant, Is.EqualTo(ThemeVariant.Light));

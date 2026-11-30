@@ -1,20 +1,109 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:editor="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 			 xmlns:workbench="clr-namespace:CryptoWorkBenchAvalonia.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="CryptoWorkBenchAvalonia.CryptoScriptEditView">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ExecutionEditor" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="ExecutionToolbarSurface" Color="#F3F5F7"/>
+                    <SolidColorBrush x:Key="ExecutionSeparator" Color="#CED3DA"/>
+                    <SolidColorBrush x:Key="ExecutionNeutral" Color="#20242A"/>
+                    <SolidColorBrush x:Key="ExecutionSecondary" Color="#727A86"/>
+                    <SolidColorBrush x:Key="ExecutionDisabled" Color="#B1B7C0"/>
+                    <SolidColorBrush x:Key="ExecutionHover" Color="#E0E6EE"/>
+                    <SolidColorBrush x:Key="ExecutionSuccess" Color="#168044"/>
+                    <SolidColorBrush x:Key="ExecutionTargetInk" Color="#216CC4"/>
+                    <SolidColorBrush x:Key="ExecutionTargetFill" Color="#CFE3FF"/>
+                    <SolidColorBrush x:Key="ExecutionRunningInk" Color="#AD6800"/>
+                    <SolidColorBrush x:Key="ExecutionRunningFill" Color="#FFE1A8"/>
+                    <SolidColorBrush x:Key="ExecutionErrorInk" Color="#C43C3C"/>
+                    <SolidColorBrush x:Key="ExecutionErrorFill" Color="#FBDADA"/>
+                    <SolidColorBrush x:Key="ExecutionInterruptedInk" Color="#747B85"/>
+                    <SolidColorBrush x:Key="ExecutionInterruptedFill" Color="#E7E9ED"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ExecutionEditor" Color="#1E1E1E"/>
+                    <SolidColorBrush x:Key="ExecutionToolbarSurface" Color="#292B2F"/>
+                    <SolidColorBrush x:Key="ExecutionSeparator" Color="#45484F"/>
+                    <SolidColorBrush x:Key="ExecutionNeutral" Color="#E5E7EB"/>
+                    <SolidColorBrush x:Key="ExecutionSecondary" Color="#9CA3AF"/>
+                    <SolidColorBrush x:Key="ExecutionDisabled" Color="#5D626D"/>
+                    <SolidColorBrush x:Key="ExecutionHover" Color="#40454D"/>
+                    <SolidColorBrush x:Key="ExecutionSuccess" Color="#65CB88"/>
+                    <SolidColorBrush x:Key="ExecutionTargetInk" Color="#82B9FF"/>
+                    <SolidColorBrush x:Key="ExecutionTargetFill" Color="#253F63"/>
+                    <SolidColorBrush x:Key="ExecutionRunningInk" Color="#F4B85C"/>
+                    <SolidColorBrush x:Key="ExecutionRunningFill" Color="#63471F"/>
+                    <SolidColorBrush x:Key="ExecutionErrorInk" Color="#F08080"/>
+                    <SolidColorBrush x:Key="ExecutionErrorFill" Color="#542C30"/>
+                    <SolidColorBrush x:Key="ExecutionInterruptedInk" Color="#A3AAB5"/>
+                    <SolidColorBrush x:Key="ExecutionInterruptedFill" Color="#383D45"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="editor|TextEditor.executionEditor">
+            <Setter Property="Background" Value="{DynamicResource ExecutionEditor}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ExecutionNeutral}"/>
+            <Setter Property="LineNumbersForeground" Value="{DynamicResource ExecutionSecondary}"/>
+        </Style>
+        <Style Selector="Button.execution">
+            <Setter Property="Foreground" Value="{DynamicResource ExecutionNeutral}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ClipToBounds="False">
+                        <Canvas IsHitTestVisible="False" ClipToBounds="False">
+                            <Border Name="GroupDivider" UseLayoutRounding="False" Canvas.Left="-8.5" Canvas.Top="4" Width="1" Height="28"
+                                Background="{DynamicResource ExecutionSeparator}" IsVisible="False"/>
+                        </Canvas>
+                        <Border Name="Face" Background="Transparent" BorderThickness="1" CornerRadius="4">
+                            <ContentPresenter Name="ExecutionIconPresenter" Content="{TemplateBinding Content}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.groupStart /template/ Border#GroupDivider">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Button.execution.runAll:not(:disabled)">
+            <Setter Property="Foreground" Value="{DynamicResource ExecutionSuccess}"/>
+        </Style>
+        <Style Selector="Button.execution.stop:not(:disabled)">
+            <Setter Property="Foreground" Value="{DynamicResource ExecutionErrorInk}"/>
+        </Style>
+        <Style Selector="Button.execution:pointerover /template/ Border#Face">
+            <Setter Property="Background" Value="{DynamicResource ExecutionHover}"/>
+        </Style>
+        <Style Selector="Button.execution:pressed /template/ Border#Face">
+            <Setter Property="Background" Value="{DynamicResource ExecutionTargetFill}"/>
+        </Style>
+        <Style Selector="Button.execution:focus-visible /template/ Border#Face">
+            <Setter Property="BorderBrush" Value="{DynamicResource ExecutionTargetInk}"/>
+        </Style>
+        <Style Selector="Button.execution:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource ExecutionDisabled}"/>
+        </Style>
+    </UserControl.Styles>
 	<Border Name="EditorFrame" BoxShadow="5 5 10 2 DarkGray" Margin="5">
-		<Grid Name="EditorGrid" RowDefinitions="*,Auto">
-			<workbench:WorkbenchTextEditor
+		<Grid Name="EditorGrid" RowDefinitions="Auto,*,Auto">
+			<WrapPanel Name="ExecutionToolbar" IsVisible="False" Background="{DynamicResource ExecutionToolbarSurface}" />
+			<workbench:WorkbenchTextEditor Grid.Row="1"
 				Name="Editor"
 				Text="Hello AvaloniaEdit!"
 							   ShowLineNumbers="True"						 
 							   FontFamily="Cascadia Code,Consolas,Menlo,Monospace"
 							   HorizontalScrollBarVisibility="Auto"
 							   VerticalScrollBarVisibility="Disabled" Padding="2" WordWrap="True"/>
-			<Border Name="EditorStatusFrame" Grid.Row="1" BoxShadow="5 5 10 2 DarkGray" Margin="15,3,5,5">
+			<Border Name="EditorStatusFrame" Grid.Row="2" BoxShadow="5 5 10 2 DarkGray" Margin="15,3,5,5">
 				<StackPanel Name="StatusBar" Background="{DynamicResource CwbSurfacePanelBrush}"  Margin="5">
 					<TextBlock Foreground="{DynamicResource CwbTextPrimaryBrush}" Name="StatusText" Text="Ready" Margin="5" FontSize="12" />
 				</StackPanel>

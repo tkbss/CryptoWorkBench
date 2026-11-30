@@ -117,11 +117,21 @@ namespace CryptoScript.Model
             IEnumerable<StatementNode?> statements, CancellationToken token, OutputOperations.Observer? output) =>
             InterpreterExecution.RunRunnerAsync(Store, () => ExecuteAsyncCore(statements, token), token, admission, output);
 
+        public Task<CryptoScriptProgram> ExecuteTrackedAsync(InterpreterExecution.HostAdmission admission,
+            IReadOnlyList<StatementNode> statements, StatementProgress progress, CancellationToken token,
+            OutputOperations.Observer output)
+        {
+            ArgumentNullException.ThrowIfNull(admission);
+            ArgumentNullException.ThrowIfNull(progress);
+            return InterpreterExecution.RunRunnerAsync(Store, () => ExecuteAsyncCore(statements, token, progress),
+                token, admission, output);
+        }
+
         private async Task<CryptoScriptProgram> ExecuteAsyncCore(IEnumerable<StatementNode?> statements,
-            CancellationToken token)
+            CancellationToken token, StatementProgress? progress = null)
         {
             InterpreterExecution.CaptureFrame()!.ObserveBoundary = ObserveBoundary;
-            var execution = new SemanticDiagnosticExecution(beforeOperation, algorithmFactory, token) { Store = Store };
+            var execution = new SemanticDiagnosticExecution(beforeOperation, algorithmFactory, token) { Store = Store, Progress = progress };
             var parentExecution = activeExecution;
             activeExecution = execution;
             try
@@ -146,6 +156,7 @@ namespace CryptoScript.Model
                         if (!next) break;
                         token.ThrowIfCancellationRequested();
                         var location = new DiagnosticLocation(execution.ExecutionId, ++index);
+                        progress?.Enter(execution.ExecutionId, index);
                         if (node is FunctionCallStatementNode secure && Operations.SecureSaveOperations.IsSecureSave(secure.Call.Name))
                         {
                             var context = new AsyncOperationContext(
@@ -185,6 +196,11 @@ namespace CryptoScript.Model
                         {
                             using var state = InterpreterExecution.EnterState(runner: true);
                             program.AddStatement(StatementEvaluator.Evaluate(node, errors, execution, location)!);
+                        }
+                        if (progress is not null)
+                        {
+                            using var state = InterpreterExecution.EnterState(runner: true);
+                            progress.Return(index, Store.Revision);
                         }
                     }
                     program.SetDiagnostics(execution.GetSnapshot());
