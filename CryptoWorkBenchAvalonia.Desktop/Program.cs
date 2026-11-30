@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 
 using Avalonia;
 
@@ -12,6 +13,12 @@ class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--statement-analysis-worker")
+        {
+            Environment.ExitCode = CryptoScript.Model.Planning.RegionalWorkerProtocol.Serve(
+                Console.OpenStandardInput(), Console.OpenStandardOutput());
+            return;
+        }
         if (args.Length == 1 && args[0] == "--mcp-stdio")
         {
             Environment.ExitCode = CryptoWorkBench.Mcp.PinnedMcpStdio.RunAsync().GetAwaiter().GetResult();
@@ -27,7 +34,9 @@ class Program
         NativeDockWindowTrace? trace = null;
         try
         {
-            BuildAvaloniaApp(Array.IndexOf(args, "--dock-shell") >= 0, shell => trace?.Attach(shell),
+            bool useDockShell = Array.IndexOf(args, "--dock-shell") >= 0 ||
+                Shell.DockShellStartup.IsProductionTarget(RuntimeInformation.RuntimeIdentifier, RuntimeInformation.OSArchitecture);
+            BuildAvaloniaApp(useDockShell, shell => trace?.Attach(shell),
                     () => { if (traceIndex >= 0) trace = new NativeDockWindowTrace(args[traceIndex + 1]); })
                 .StartWithClassicDesktopLifetime(args);
         }

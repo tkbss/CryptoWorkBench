@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -198,6 +199,18 @@ public sealed class DockShellTests
         layout.Close(DockShellState.DocumentId);
         Assert.That(DockShellLayout.VisibleTree(layout.Root), Is.EqualTo(before));
     });
+
+    [TestCase("win-x64", Architecture.X64, true)]
+    [TestCase("linux-x64", Architecture.X64, true)]
+    [TestCase("osx-x64", Architecture.X64, false)]
+    [TestCase("osx-arm64", Architecture.Arm64, false)]
+    [TestCase("win-x64", Architecture.Arm64, false)]
+    [TestCase("win-arm64", Architecture.Arm64, false)]
+    [TestCase("linux-arm64", Architecture.Arm64, false)]
+    [TestCase("linux-musl-x64", Architecture.X64, false)]
+    [TestCase("win-x86", Architecture.X64, false)]
+    public void RegularDockStartupUsesQualifiedTargets(string rid, Architecture osArchitecture, bool expected)
+        => Assert.That(DockShellStartup.IsProductionTarget(rid, osArchitecture), Is.EqualTo(expected));
 
     [Test] public Task DefaultSelectionNeverInitializesPreview() => GuiTestSession.Session.Dispatch(() =>
     {

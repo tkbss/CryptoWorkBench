@@ -15,6 +15,7 @@ public sealed partial class DockEditorSession : IDisposable
     private readonly WorkbenchAutomationService _service;
     private ContentControl? _presenter;
     private Window? _mainWindow;
+    internal DockStatementPresenter? Statements { get; private set; }
     private bool _disposed;
     public CryptoScriptEditView View { get; }
     public WorkbenchTextEditor Editor => View.SessionEditor;
@@ -94,6 +95,7 @@ public sealed partial class DockEditorSession : IDisposable
         if (!_service.HasRegisteredEditor || !_service.EditorCoordinator.Targets(Editor))
             throw new InvalidOperationException("The dock editor session could not be registered.");
         Started = true;
+        if (StatementController.ProductionEnabled) Statements = new(this, _service);
     }
 
     internal bool CanRelocate => !_disposed && Started && !_service.IsStopping && !_service.IsBusy &&
@@ -132,6 +134,7 @@ public sealed partial class DockEditorSession : IDisposable
         Dispatcher.UIThread.VerifyAccess();
         if (_disposed) return;
         _disposed = true;
+        Statements?.Dispose();
         Output.Dispose();
         ViewModel.DockOutput = null;
         ViewModel.CaptureOutputSource = null;

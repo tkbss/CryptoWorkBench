@@ -163,7 +163,7 @@ namespace CryptoWorkBenchAvalonia.ViewModels
                     coordinator.Observe(() => ((HistoryService)_historyService).PublishLine(entry));
                 });
         }
-        private Func<bool> CaptureDestination()
+        internal Func<bool> CaptureDestination()
         {
             var lifecycle = EditorLifecycle;
             var registration = _registration;
@@ -210,11 +210,26 @@ namespace CryptoWorkBenchAvalonia.ViewModels
             _printMessage = string.Empty;
         }
 
-        private bool Present(ExecutionPresentation result, int? bookLine, Shell.OutputSource? outputSource = null)
+        internal long StatementProjectionGeneration => _variableViewModel.Publication;
+
+        internal bool PresentStatementExecution(ExecutionPresentation result, Shell.OutputSource source, Func<bool> current, Func<bool> origin, Action<long> begun)
         {
-            var current = CaptureDestination();
+            Present(result, null, source, current, origin, begun);
+            return !_variableViewModel.IsSnapshotStale;
+        }
+
+        internal bool StatementProjectionStale => _variableViewModel.IsSnapshotStale;
+        internal void ApplyStatementProjection(IReadOnlyList<CryptoWorkBenchAvalonia.Models.VariableModel> snapshot, Func<bool> current, Action<long> begun) =>
+            _variableViewModel.ApplyVariables(snapshot, current, begun);
+
+        internal void MarkStatementProjectionStale() => _variableViewModel.IsSnapshotStale = true;
+
+        private bool Present(ExecutionPresentation result, int? bookLine, Shell.OutputSource? outputSource = null, Func<bool>? destination = null, Func<bool>? origin = null, Action<long>? begun = null)
+        {
+            var current = destination ?? CaptureDestination();
             if (outputSource != null && current())
-                _automation.ObservePresentation(() => DockOutput?.Publish(result, outputSource, current));
+                _automation.ObservePresentation(() => DockOutput?.Publish(result, outputSource, origin ?? current));
+            if (!current()) return result.HostSucceeded;
             _printMessage = string.Join(Environment.NewLine, result.Output.Where(item => item.Kind == "print").Select(item => item.Text));
             foreach (var item in result.Output)
                 if (item.Kind == "info" && current()) PresentInfo(item.Text, current);
@@ -230,9 +245,10 @@ namespace CryptoWorkBenchAvalonia.ViewModels
                 _variableViewModel.IsSnapshotStale = true;
                 return false;
             }
-            try { _variableViewModel.ApplyVariables(result.Variables); }
+            try { _variableViewModel.ApplyVariables(result.Variables, begun == null ? origin : current, begun); }
             catch (Exception)
             {
+                _variableViewModel.IsSnapshotStale = true;
                 _statusViewModel.StatusString = "Variable presentation failed.";
                 _syntaxErrorOccured = true;
                 return false;

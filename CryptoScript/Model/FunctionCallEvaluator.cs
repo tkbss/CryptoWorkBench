@@ -27,7 +27,7 @@ namespace CryptoScript.Model
             SemanticDiagnosticExecution? execution, DiagnosticLocation? parent)
         {
             FunctionCall fc = new FunctionCall { Source = call.Source };
-            fc.Location = execution?.BeginOperation(parent!, call.Name);
+            fc.Location = execution?.BeginOperation(parent!, call.Name, call.Source);
             int start = semanticErrors.Count;
             try
             {
@@ -55,7 +55,7 @@ namespace CryptoScript.Model
             AsyncOperationContext context)
         {
             var fc = new FunctionCall { Name = "SecureSave", CallText = "SecureSave(<redacted>)",
-                Location = execution.BeginOperation(parent, "SecureSave") };
+                Location = execution.BeginOperation(parent, "SecureSave", call.Source) };
             try
             {
                 PreparedSecureSave prepared;
@@ -94,7 +94,7 @@ namespace CryptoScript.Model
             AsyncOperationContext context)
         {
             var fc = new FunctionCall { Name = "SecureLoad", CallText = "SecureLoad(<redacted>)",
-                Location = execution.BeginOperation(parent, "SecureLoad") };
+                Location = execution.BeginOperation(parent, "SecureLoad", call.Source) };
             try
             {
                 PreparedSecureLoad prepared;
