@@ -56,6 +56,12 @@ public sealed class DockToolTests
             Window.Closed += (_, _) => { Session.Dispose(); Info.Dispose(); Presentation.Dispose(); };
             Window.Show(); Pump();
         }
+        // Fault, cold-start and retirement fixtures supply their own worker and presenter.
+        internal DockStatementPresenter ReplaceStatementPresenter(Func<CryptoScript.Model.Planning.StatementText, CryptoScript.Model.Planning.RevisionStatementIndex> createIndex)
+        {
+            Session.Statements!.Dispose();
+            return new DockStatementPresenter(Session, Service, createIndex);
+        }
         internal void Pump() => DockEditorTests.Pump(Window);
         internal void Show(string id) { Layout.Show(id); Pump(); }
         internal Window Float(string id)

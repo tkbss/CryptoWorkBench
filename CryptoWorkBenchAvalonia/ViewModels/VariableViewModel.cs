@@ -177,15 +177,20 @@ public class VariableViewModel : ViewModelBase
         internal set => SetProperty(ref isSnapshotStale, value);
     }
 
-    internal void ApplyVariables(IReadOnlyList<VariableModel> snapshot)
+    internal long Publication => publication;
+
+    internal void ApplyVariables(IReadOnlyList<VariableModel> snapshot) => ApplyVariables(snapshot, null);
+
+    internal void ApplyVariables(IReadOnlyList<VariableModel> snapshot, Func<bool>? origin, Action<long>? begun = null)
     {
         try
         {
-            if (detached) return;
+            if (detached || origin?.Invoke() == false) return;
             var stamp = ++publication;
+            begun?.Invoke(stamp);
             var coordinator = Automation.EditorCoordinator;
             var generation = coordinator.WorkspaceGeneration;
-            bool Current() => stamp == publication && generation == coordinator.WorkspaceGeneration && !Automation.IsStopping;
+            bool Current() => stamp == publication && generation == coordinator.WorkspaceGeneration && !Automation.IsStopping && (origin?.Invoke() ?? true);
             var version = Automation.DraftRevision;
             var documentVersion = Automation.InspectorDocumentVersion;
             var drafts = snapshot.ToDictionary(variable => variable,

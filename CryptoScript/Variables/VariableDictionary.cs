@@ -71,6 +71,11 @@ public sealed class VariableDictionary : Statement
         lock (InterpreterExecution.Gate) { Verify(); return variables.ContainsKey(id); }
     }
 
+    public bool HasBindings
+    {
+        get { lock (InterpreterExecution.Gate) { Verify(); return variables.Count != 0; } }
+    }
+
     public IEnumerable<VariableDeclaration> GetVariables()
     {
         lock (InterpreterExecution.Gate) { Verify(); return variables.Values.ToArray(); }

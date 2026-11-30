@@ -4,7 +4,7 @@ using AvaloniaEdit.Document;
 
 namespace CryptoWorkBenchAvalonia.Models;
 
-public enum DiagnosticCategory { SyntaxError, SemanticError, SemanticWarning, ExecutionError }
+public enum DiagnosticCategory { SyntaxError, SemanticError, SemanticWarning, ExecutionError, ResourceLimit, AnalysisUnavailable, Cancelled }
 public enum DiagnosticFilter { All, Errors, Warnings }
 
 /// <summary>Immutable presentation of a diagnostic at execution completion.</summary>
@@ -22,6 +22,9 @@ public sealed class DiagnosticDisplayItem
     public int Sequence { get; }
     public string CategoryText => Category switch
     {
+        DiagnosticCategory.Cancelled => "Cancelled",
+        DiagnosticCategory.ResourceLimit => "Resource limit",
+        DiagnosticCategory.AnalysisUnavailable => "Analysis unavailable",
         DiagnosticCategory.SyntaxError => "Syntax Error",
         DiagnosticCategory.SemanticWarning => "Semantic Warning",
         DiagnosticCategory.ExecutionError => "Execution Error",

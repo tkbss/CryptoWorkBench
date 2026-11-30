@@ -23,6 +23,7 @@ internal sealed record ExecutionPresentation(bool Succeeded, string Status,
         ? Status + " Variable state capture failed; displayed variables are stale."
         : Status;
     internal ExecutionState Outcome { get; init; }
+    internal Func<DiagnosticLocation?, SourcePosition?>? ResolveLocation { get; init; }
     internal Guid PresentationId { get; } = Guid.NewGuid();
     internal Guid ExecutionId { get; init; }
 }
@@ -45,6 +46,7 @@ internal sealed class WorkbenchExecutionPipeline
     internal Action<ExecutionPresentation>? Publish { get; init; }
     internal Action<bool>? WaitingForUser { get; init; }
     internal Action<CancellationReason>? CancellationObserved { get; init; }
+    internal Action<ExecutionPresentation>? CaptureStatementEvaluation { private get; set; }
     internal Action? BeforeRunnerStart { get; set; }
     internal async Task<ExecutionPresentation> ExecuteAsync(string text, PasswordRequestHandler passwordHost,
         CancellationToken token, CryptoScriptRunner? testRunner = null,
@@ -81,6 +83,23 @@ internal sealed class WorkbenchExecutionPipeline
             return Finish(FinalizePresentation(false, syntax, null, Array.Empty<SemanticError>(), null,
                 Array.Empty<ExecutionOutput>(), syntaxDiagnostics, false) with { Outcome = ExecutionState.SyntaxError });
 
+        return await ExecuteRunnerAsync(passwordHost, token, testRunner, context, testStatements, null, null)
+            .ConfigureAwait(false);
+    }
+
+    internal Task<ExecutionPresentation> ExecutePlanAsync(IReadOnlyList<StatementNode> nodes, StatementProgress progress,
+        PasswordRequestHandler passwordHost)
+    {
+        ValidateJob?.Invoke();
+        if (HostAdmission is null) throw new ExecutionBusyException();
+        return ExecuteRunnerAsync(passwordHost, ExecutionToken, null, null, null, nodes, progress);
+    }
+
+    private async Task<ExecutionPresentation> ExecuteRunnerAsync(PasswordRequestHandler passwordHost,
+        CancellationToken token, CryptoScriptRunner? testRunner, CryptoScriptParser.ProgramContext? context,
+        IEnumerable<StatementNode?>? testStatements, IReadOnlyList<StatementNode>? nodes, StatementProgress? progress)
+    {
+        var syntaxDiagnostics = Array.Empty<SyntaxDiagnostic>();
         var runner = testRunner ?? new CryptoScriptRunner(Store);
         var previousExecution = runner.ExecutionId;
         var pending = new List<Task<PasswordResponse>>();
@@ -111,11 +130,13 @@ internal sealed class WorkbenchExecutionPipeline
             try
             {
                 BeforeRunnerStart?.Invoke();
-                var runnerTask = (HostAdmission, testStatements) switch
+                var runnerTask = nodes is not null
+                    ? runner.ExecuteTrackedAsync(HostAdmission!, nodes, progress!, token, observer)
+                    : (HostAdmission, testStatements) switch
                 {
-                    ({ } host, null) => runner.ExecuteAsync(host, context, token, observer),
-                    ({ } host, { } nodes) => runner.ExecuteAsync(host, nodes, token, observer),
-                    (null, null) => runner.ExecuteAsync(context, token, observer),
+                    ({ } host, null) => runner.ExecuteAsync(host, context!, token, observer),
+                    ({ } host, { } supplied) => runner.ExecuteAsync(host, supplied, token, observer),
+                    (null, null) => runner.ExecuteAsync(context!, token, observer),
                     _ => runner.ExecuteAsync(testStatements!, token, observer)
                 };
                 await runnerTask.ConfigureAwait(false);
@@ -160,7 +181,17 @@ internal sealed class WorkbenchExecutionPipeline
             output.AsReadOnly(), syntaxDiagnostics, runner.ExecutionId != previousExecution) with { Outcome = outcome });
     }
 
-    private ExecutionPresentation Finish(ExecutionPresentation result) { result = result with { ExecutionId = ExecutionId }; Publish?.Invoke(result); return result; }
+    internal ExecutionPresentation PublishReset() =>
+        Finish(FinalizePresentation(true, "State reset.", null, Array.Empty<SemanticError>(), null,
+            Array.Empty<ExecutionOutput>(), Array.Empty<SyntaxDiagnostic>(), false) with { Outcome = ExecutionState.Completed });
+
+    private ExecutionPresentation Finish(ExecutionPresentation result)
+    {
+        result = result with { ExecutionId = ExecutionId };
+        CaptureStatementEvaluation?.Invoke(result);
+        Publish?.Invoke(result);
+        return result;
+    }
 
     private ExecutionPresentation FinalizePresentation(bool succeeded, string status, Guid? runnerId,
         IReadOnlyList<SemanticError> diagnostics, SemanticError? error,

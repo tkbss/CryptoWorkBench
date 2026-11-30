@@ -24,8 +24,13 @@ internal sealed class SemanticDiagnosticExecution
     internal Guid ExecutionId { get; } = Guid.NewGuid();
     internal IReadOnlyList<SemanticError> GetSnapshot() => sink.GetSnapshot();
 
-    internal DiagnosticLocation BeginOperation(DiagnosticLocation parent, string functionName) =>
-        new(ExecutionId, parent.StatementIndex, ++operationId, parent.OperationId, functionName);
+    internal StatementProgress? Progress { get; init; }
+    internal DiagnosticLocation BeginOperation(DiagnosticLocation parent, string functionName, Ast.SourcePosition? source = null)
+    {
+        int id = ++operationId;
+        Progress?.RecordOperation(id, source);
+        return new(ExecutionId, parent.StatementIndex, id, parent.OperationId, functionName);
+    }
 
     internal void BeforeOperation(FunctionCall call) =>
         beforeOperation?.Invoke(call, call.Invocation!.DiagnosticSink!);
@@ -85,6 +90,8 @@ internal sealed class SemanticDiagnosticExecution
                 _ => SemanticDiagnosticCode.Unclassified
             };
         sink.Report(diagnostic);
+        if (diagnostic.Severity == SemanticDiagnosticSeverity.Error && firstLocation.StatementIndex is int index)
+            Progress?.RecordAttributedError(index);
     }
 
     private sealed class LocatedSink(SemanticDiagnosticExecution execution, DiagnosticLocation location)

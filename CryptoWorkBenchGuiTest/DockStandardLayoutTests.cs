@@ -70,9 +70,12 @@ public sealed class DockStandardLayoutTests
         }
         Assert.That(h.Session.View.FindControl<Border>("EditorStatusFrame")!.IsVisible, Is.False);
         var status = h.Window.FindControl<SelectableTextBlock>("ExecutionStatus")!;
+        h.Editor.Text = "abc";
+        DockEditorTests.Pump(h.Window);
+        Assert.That(status.Text, Is.EqualTo("Source edited"));
         h.Session.ViewModel.Status.StatusString = "Execution failed: retained detail";
         h.Layout.ReportFeedback("Layout restored");
-        h.Editor.Text = "abc"; h.Editor.CaretOffset = 2;
+        h.Editor.CaretOffset = 2;
         DockEditorTests.Pump(h.Window);
         Assert.That(status.Text, Is.EqualTo("Execution failed: retained detail"));
         Assert.That(h.Window.FindControl<TextBlock>("ShellStatus")!.Text, Is.EqualTo("Layout restored"));

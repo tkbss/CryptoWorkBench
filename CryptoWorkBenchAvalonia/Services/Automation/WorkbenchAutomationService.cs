@@ -1,3 +1,4 @@
+using System.Linq;
 using CryptoScript.Model;
 using CryptoScript.Model.Ast;
 using CryptoScript.Variables;
@@ -121,6 +122,54 @@ public sealed partial class WorkbenchAutomationService
     }, present);
 
     internal static IReadOnlyList<VariableModel> ClearAdmitted() => Shared.ClearAdmittedState();
+
+    internal (long Revision, bool Nonempty) CaptureStatementState(bool checkNonempty = false) => InterpreterHostQueue.RunState(Store, () =>
+    {
+        ValidateStateAccess(null, null);
+        return (Store.Revision, checkNonempty && Store.HasBindings);
+    });
+
+    internal void RecaptureStatementProjection(Func<bool> originCurrent, Action<IReadOnlyList<VariableModel>> present) =>
+        InterpreterHostQueue.RunState(Store, () =>
+        {
+            ValidateStateAccess(null, originCurrent);
+            return CaptureMutation();
+        }, snapshot =>
+        {
+            if (!originCurrent()) throw new ExecutionBusyException();
+            present(snapshot);
+        });
+
+    internal bool? StatementCleanupFailed(Guid id)
+    {
+        lock (sync)
+        {
+            if (!jobs.TryGetValue(new JobKey(LocalCaller, id), out var job)) return null;
+            if (job.CleanupFailed)
+            {
+                faulted = true;
+                variables = variables with { Stale = true };
+            }
+            return job.CleanupFailed;
+        }
+    }
+
+    internal void CommitStatementReset(StatementReceipt receipt, CancellationToken token) => AccessJobState(() =>
+    {
+        var job = current.Value ?? throw new ExecutionBusyException();
+        lock (sync)
+        {
+            token.ThrowIfCancellationRequested();
+            if (job.InspectorRead || job.Admission is null || !ReferenceEquals(active, job) || Store.Revision != receipt.Before)
+                throw new ExecutionBusyException();
+            InterpreterExecution.ClearState(job.Admission);
+            receipt.ResetCommitted = true;
+            receipt.AfterClear = Store.Revision;
+            job.Effects |= receipt.AfterClear != receipt.Before;
+        }
+        NotifyInspectorReset();
+        return true;
+    });
 
     internal T AccessJobState<T>(Func<T> read) => InterpreterExecution.AccessState(current.Value?.Admission, read);
 
