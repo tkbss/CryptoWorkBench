@@ -25,7 +25,7 @@ internal static class KeySnapshotCodec
         (new("KEY", key.ValueFormat, "structured", key.Type?.Id, WriteType(key.KeyType),
             key.KeySizeInBits.Bits, key.KeySize, WriteUsage(key.Usage), key.DerivationMechanism,
             key.Kcv, key.Kcvc, key.Kcvk),
-         new(key.Value, key.KeyAttributes.Select(a => new AttributeDto(a.ID, a.Length, a.Data)).ToList(), SourceDto.Capture(key)));
+         new(key.Value, key.SnapshotAttributes().Select(a => new AttributeDto(a.Id, a.Length, a.Data)).ToList(), SourceDto.Capture(key)));
 
     internal static KeyVariableDeclaration Decode(KeyMetadataDto meta, KeyPayloadDto payload)
     {

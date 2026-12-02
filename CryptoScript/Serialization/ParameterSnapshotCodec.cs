@@ -7,7 +7,7 @@ namespace CryptoScript.Serialization;
 internal static class ParameterSnapshotCodec
 {
     internal static ParameterPayloadDto Encode(ParameterVariableDeclaration p, string? reference) =>
-        new(p.Value, p.GetParameters().Select(v => new FieldDto(v.Key, v.Value)).ToList(),
+        new(p.Value, p.SnapshotPairs().Select(v => new FieldDto(v.Key, v.Value)).ToList(),
             p.ExplicitParameterNames.ToList(), reference, SourceDto.Capture(p));
 
     internal static ParameterVariableDeclaration Decode(ParameterMetadataDto meta, ParameterPayloadDto payload,

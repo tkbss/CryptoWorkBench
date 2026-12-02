@@ -91,6 +91,9 @@ namespace CryptoScript.Variables
         private static (string? Id, int Length, string? Data) Fields(OptionalBlock block) =>
             (block.ID, block.Length, block.Data);
 
+        internal IEnumerable<(string? Id, int Length, string? Data)> SnapshotAttributes() =>
+            ReadOwned(attributes).Select(Fields);
+
         internal void DetachAttributes() => attributes = CopyAttributes(attributes);
         public List<OptionalBlock> KeyAttributes
         {

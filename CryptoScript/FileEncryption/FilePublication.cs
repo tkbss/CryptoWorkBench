@@ -116,17 +116,7 @@ internal sealed class FilePublication : IDisposable
     {
         if (windows)
         {
-            // Rename the open, privately created object itself; no source-name lookup.
-            // FILE_RENAME_INFO: BOOLEAN, alignment, HANDLE, DWORD, WCHAR[].
-            byte[] path = Encoding.Unicode.GetBytes(Path.Combine(directory, name));
-            int rootOffset = IntPtr.Size, lengthOffset = rootOffset + IntPtr.Size;
-            byte[] info = new byte[lengthOffset + 4 + path.Length + 2];
-            BitConverter.GetBytes(path.Length).CopyTo(info, lengthOffset);
-            path.CopyTo(info, lengthOffset + 4);
-            if (SetFileInformationByHandle(output.SafeFileHandle, 3, info, (uint)info.Length)) return true;
-            int error = Marshal.GetLastPInvokeError();
-            if (error is 80 or 183) return false;
-            throw NativeError();
+            return TryRenameWindows(output, Path.Combine(directory, name), replace: false);
         }
         if (OperatingSystem.IsLinux())
         {
@@ -150,6 +140,22 @@ internal sealed class FilePublication : IDisposable
             if (LinkAt(DirectoryFd, temporary, DirectoryFd, name, 0) == 0) return true;
         }
         if (Marshal.GetLastPInvokeError() == 17) return false;
+        throw NativeError();
+    }
+
+    internal static bool TryRenameWindows(FileStream output, string target, bool replace)
+    {
+        // Rename the open, privately created object itself; no source-name lookup.
+        // FILE_RENAME_INFO: BOOLEAN, alignment, HANDLE, DWORD, WCHAR[].
+        byte[] path = Encoding.Unicode.GetBytes(target);
+        int rootOffset = IntPtr.Size, lengthOffset = rootOffset + IntPtr.Size;
+        byte[] info = new byte[lengthOffset + 4 + path.Length + 2];
+        info[0] = replace ? (byte)1 : (byte)0;
+        BitConverter.GetBytes(path.Length).CopyTo(info, lengthOffset);
+        path.CopyTo(info, lengthOffset + 4);
+        if (SetFileInformationByHandle(output.SafeFileHandle, 3, info, (uint)info.Length)) return true;
+        int error = Marshal.GetLastPInvokeError();
+        if (error is 80 or 183) return false;
         throw NativeError();
     }
 
