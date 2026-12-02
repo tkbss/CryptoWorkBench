@@ -199,7 +199,7 @@ public sealed class VariableSnapshotJsonSerializer
     private static string ScalarValue(VariableDto entry, MetadataDto meta) => meta.PayloadKind == "scalar"
         ? entry.Value.Value<string>()! : Read<ScalarPayloadDto>(entry.Value).Content;
 
-    private static bool ValidIdentifier(string value)
+    internal static bool ValidIdentifier(string value)
     {
         if (!Regex.IsMatch(value, @"\A[A-Za-z][A-Za-z0-9]*\z", RegexOptions.CultureInvariant)) return false;
         var lexer = new CryptoScriptLexer(new Antlr4.Runtime.AntlrInputStream(value));
@@ -210,7 +210,7 @@ public sealed class VariableSnapshotJsonSerializer
         return lexer.NextToken().Type is CryptoScriptLexer.ID or CryptoScriptLexer.FN;
     }
 
-    private static bool KnownFormat(string value) => value == "" || value == FormatConversions.HEX ||
+    internal static bool KnownFormat(string value) => value == "" || value == FormatConversions.HEX ||
         value == FormatConversions.B64 || value == FormatConversions.STR || value == FormatConversions.JSO ||
         value == FormatConversions.PAR || value == FormatConversions.PATH || value == FormatConversions.TR31;
 

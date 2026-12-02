@@ -76,9 +76,16 @@ public sealed class VariableDictionary : Statement
         get { lock (InterpreterExecution.Gate) { Verify(); return variables.Count != 0; } }
     }
 
-    public IEnumerable<VariableDeclaration> GetVariables()
+    public IEnumerable<VariableDeclaration> GetVariables() => CaptureRoots(int.MaxValue);
+
+    internal VariableDeclaration[] CaptureRoots(int maximum)
     {
-        lock (InterpreterExecution.Gate) { Verify(); return variables.Values.ToArray(); }
+        lock (InterpreterExecution.Gate)
+        {
+            Verify();
+            if (variables.Count > maximum) throw new InvalidDataException("Graph object limit exceeded.");
+            return variables.Values.ToArray();
+        }
     }
 
     internal bool IsReserved(string id)
@@ -278,6 +285,16 @@ public sealed class VariableDictionary : Statement
             ValidateArgument(value);
             revision++;
         }
+    }
+
+    internal static VariableDictionary RestoreBook(Guid book, Guid state, long savedRevision,
+        IReadOnlyList<VariableDeclaration> roots)
+    {
+        var store = new VariableDictionary(book, state);
+        using var admission = InterpreterExecution.Enter(store);
+        store.PublishBatch(roots);
+        store.revision = savedRevision;
+        return store;
     }
 
     internal void PublishBatch(IEnumerable<VariableDeclaration> state, CancellationToken cancellationToken = default)

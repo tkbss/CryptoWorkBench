@@ -7,8 +7,12 @@ public sealed class ValVariableDeclaration : VariableDeclaration
 {
     private bool value;
     private readonly CryptoTypeVal type = new();
-    public ValVariableDeclaration(bool value)
+    public ValVariableDeclaration(bool value) : this(value, null, null) { }
+
+    internal ValVariableDeclaration(bool value, string? typeId, string? typeText)
     {
+        if (typeId != null) type.Id = typeId;
+        if (typeText != null) type.Text = typeText;
         type.Freeze();
         this.value = value;
         ValueFormat = FormatConversions.STR;

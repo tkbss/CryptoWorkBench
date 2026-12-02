@@ -152,6 +152,11 @@ namespace CryptoScript.Variables
             var map = ReadOwned(ParameterTypeValue);
             return Owner != null ? new(map, StringComparer.Ordinal) : map;
         }
+        internal IEnumerable<KeyValuePair<string, string>> SnapshotPairs()
+        {
+            foreach (var pair in ReadOwned(ParameterTypeValue)) yield return pair;
+        }
+
         internal void DetachParameters() => ParameterTypeValue = new(ParameterTypeValue, StringComparer.Ordinal);
 
         public ParameterVariableDeclaration() 

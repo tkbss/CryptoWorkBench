@@ -302,8 +302,13 @@ public sealed class DockEditorTests
         h.Float(); h.Dock(); await Task.CompletedTask;
     });
 
-    [TestCase(false)][TestCase(true)]
-    public Task FileCommandsUseFloatingOwnerAndRejectStaleReadWithoutExecution(bool stale) => Run(async h =>
+    [TestCase(false, null)][TestCase(true, null)]
+    [TestCase(false, "CBC-AES-128-TEST-NIST-SP800-38A-PAD-PKCS7.sbk")]
+    [TestCase(false, "CBC-AES-128-TEST-NIST-SP800-38A.sbk")]
+    [TestCase(false, "CBC-AES-192-TEST-NIST-SP800-38A.sbk")]
+    [TestCase(false, "CBC-AES-256-TEST-NIST-SP800-38A.sbk")]
+    [TestCase(false, "ScriptBook.sbk")]
+    public Task FileCommandsUseFloatingOwnerAndRejectStaleReadWithoutExecution(bool stale, string? example) => Run(async h =>
     {
         h.Float(); var owner = (Window)TopLevel.GetTopLevel(h.Editor)!;
         var field = typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -314,7 +319,8 @@ public sealed class DockEditorTests
         var provider = DispatchProxy.Create<IStorageProvider, FileProbe>();
         ((FileProbe)(object)provider).File = file;
         field.SetValue(owner, provider);
-        const string text = "Print(0x(11))\r\n\r\nä€😀\n";
+        var fixture = example == null ? null : Path.Combine(TestContext.CurrentContext.TestDirectory, "ScriptBooks", example);
+        var text = fixture == null ? "Print(0x(11))\r\n\r\nä€😀\n" : await File.ReadAllTextAsync(fixture);
         long state = InterpreterHostQueue.StateRevision;
         try
         {
@@ -323,7 +329,7 @@ public sealed class DockEditorTests
             h.Layout.Dock(DockShellState.DocumentId);
             Assert.That(TopLevel.GetTopLevel(h.Editor), Is.SameAs(owner));
             if (stale) h.Editor.TextArea.PerformTextInput("newer");
-            probe.Read.SetResult(new MemoryStream(Encoding.UTF8.GetBytes(text)));
+            probe.Read.SetResult(fixture == null ? new MemoryStream(Encoding.UTF8.GetBytes(text)) : File.OpenRead(fixture));
             await open;
             Assert.That(h.Editor.Text, Is.EqualTo(stale ? "newer" : text));
             Assert.That(InterpreterHostQueue.StateRevision, Is.EqualTo(state));

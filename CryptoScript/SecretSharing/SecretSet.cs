@@ -13,6 +13,14 @@ public sealed class SecretShare
         X = x;
         this.value = value.ToArray();
     }
+    // Decoder transfers its private buffer exactly once, after validating all segments.
+    internal static SecretShare FromOwnedBytes(int x, byte[] bytes) => new(bytes, x);
+    private SecretShare(byte[] bytes, int x)
+    {
+        if (x is < 1 or > 255 || bytes.Length == 0) throw new ArgumentException("Invalid secret share.");
+        X = x;
+        value = bytes;
+    }
     public int X { get; }
     public byte[] Value => (byte[])value.Clone();
     /// <summary>Copies an exact range without allocating a full share clone.</summary>

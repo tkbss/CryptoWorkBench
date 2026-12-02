@@ -112,7 +112,7 @@ internal static class SnapshotByteFilePublisher
             throw new VariableSnapshotFileException(VariableSnapshotFileError.AlreadyExists);
     }
 
-    internal static FileStream CreatePrivateFile(string path, bool forHandlePublication = false)
+    internal static FileStream CreatePrivateFile(string path, bool forHandlePublication = false, bool readBack = false)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -121,12 +121,12 @@ internal static class SnapshotByteFilePublisher
             security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
             security.AddAccessRule(new FileSystemAccessRule(identity.User!,
                 FileSystemRights.FullControl, AccessControlType.Allow));
-            return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write | (forHandlePublication ? FileSystemRights.Delete : 0),
+            return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write | (readBack ? FileSystemRights.Read : 0) | (forHandlePublication ? FileSystemRights.Delete : 0),
                 FileShare.None, 4096, FileOptions.None, security);
         }
         return new FileStream(path, new FileStreamOptions
         {
-            Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None,
+            Mode = FileMode.CreateNew, Access = readBack ? FileAccess.ReadWrite : FileAccess.Write, Share = FileShare.None,
             UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
         });
     }

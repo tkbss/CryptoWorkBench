@@ -32,4 +32,7 @@
     <ProjectReference Include="..\CryptoWorkBench.Mcp\CryptoWorkBench.Mcp.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../ScriptBooks/*.sbk" Link="ScriptBooks/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
