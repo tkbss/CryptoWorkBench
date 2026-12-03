@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
@@ -6,18 +8,86 @@ using CryptoScript.ErrorListner;
 using CryptoScript.Model;
 using CryptoScript.Serialization.Books;
 using CryptoScript.Variables;
+using Microsoft.Win32.SafeHandles;
 
 namespace CryptoScriptUnitTest;
 
 [NonParallelizable]
 public class BookPersistenceTests
 {
+    private DirectoryInfo? ownedChild;
     private string directory = null!;
     private string A => Path.Combine(directory, "A.sbk");
     private string B => Path.Combine(directory, "B.sbk");
     private readonly ScriptBookFiles files = new(new());
-    [SetUp] public void Setup() => directory = Directory.CreateTempSubdirectory("P3-").FullName;
-    [TearDown] public void Cleanup() => Directory.Delete(directory, true);
+    [SetUp]
+    public void Setup()
+    {
+        ownedChild = null;
+        directory = null!;
+        ownedChild = Directory.CreateTempSubdirectory("P3-");
+        directory = PhysicalDirectory(ownedChild.FullName);
+    }
+
+    [TearDown]
+    public void Cleanup()
+    {
+        var child = ownedChild;
+        ownedChild = null;
+        directory = null!;
+        child?.Delete(recursive: true);
+    }
+
+    private static string PhysicalDirectory(string path)
+    {
+        if (OperatingSystem.IsWindows()) return WindowsPhysicalDirectory(path);
+
+        nint resolved = realpath(path, 0);
+        if (resolved == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+        try
+        {
+            return Marshal.PtrToStringUTF8(resolved)!;
+        }
+        finally
+        {
+            free(resolved);
+        }
+    }
+
+    private static string WindowsPhysicalDirectory(string path)
+    {
+        const uint fileFlagBackupSemantics = 0x02000000; // Allows opening a directory.
+        using var handle = CreateFileW(path, 0, FileShare.ReadWrite | FileShare.Delete, 0,
+            FileMode.Open, fileFlagBackupSemantics, 0);
+        if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastPInvokeError());
+
+        var buffer = new StringBuilder(260);
+        while (true)
+        {
+            uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
+            if (length == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            if (length < buffer.Capacity) break;
+            buffer.EnsureCapacity(checked((int)length)); // Required size includes the terminator.
+        }
+
+        string finalPath = buffer.ToString();
+        if (finalPath.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+            return @"\\" + finalPath[8..];
+        return finalPath.StartsWith(@"\\?\", StringComparison.Ordinal) ? finalPath[4..] : finalPath;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share,
+        nint securityAttributes, FileMode disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder path, uint size, uint flags);
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern nint realpath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint buffer);
+
+    [DllImport("libc")]
+    private static extern void free(nint buffer);
 
     private static void Run(VariableDictionary store, string text) =>
         new CryptoScriptRunner(store).Execute(StoreAdmissionTests.Parse(text));
